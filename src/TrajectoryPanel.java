@@ -7,6 +7,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.BasicStroke;
+import java.awt.geom.Path2D;
 
 public class TrajectoryPanel extends JPanel {
 
@@ -88,6 +89,40 @@ public class TrajectoryPanel extends JPanel {
         g2.setColor(new Color(110, 120, 130));
         g2.setStroke(new BasicStroke(2f));
         g2.drawLine(plotX, groundY, plotX + plotW, groundY);
+
+        // Flight path curve
+        Path2D curve = new Path2D.Double();
+        for (int i = 0; i < result.path.size(); i++) {
+            Vector3 p = result.path.get(i);
+            double px = originX + alongTrackRange(p) * scale;
+            double py = groundY - p.z * scale;
+            if (i == 0) curve.moveTo(px, py);
+            else curve.lineTo(px, py);
+        }
+        g2.setColor(new Color(80, 200, 255));
+        g2.setStroke(new BasicStroke(2.5f));
+        g2.draw(curve);
+
+        // Shooter, Hub, and Closest Approach markers
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        int sx = originX + (int) Math.round(alongTrackRange(shooterPos) * scale);
+        int sy = groundY - (int) Math.round(shooterPos.z * scale);
+        g2.setColor(new Color(90, 220, 130));
+        g2.fillOval(sx - 5, sy - 5, 10, 10);
+        g2.drawString("Shooter", sx - 18, sy + 18);
+
+        int hx = originX + (int) Math.round(alongTrackRange(hubPos) * scale);
+        int hy = groundY - (int) Math.round(hubPos.z * scale);
+        g2.setColor(new Color(255, 110, 90));
+        g2.fillOval(hx - 6, hy - 6, 12, 12);
+        g2.drawString("Hub", hx - 10, hy - 10);
+
+        if (result.bestState != null) {
+            int bx = originX + (int) Math.round(alongTrackRange(result.bestState.p) * scale);
+            int by = groundY - (int) Math.round(result.bestState.p.z * scale);
+            g2.setColor(new Color(255, 215, 0));
+            g2.drawOval(bx - 5, by - 5, 10, 10);
+        }
     }
 
     //Load up the trajectory
