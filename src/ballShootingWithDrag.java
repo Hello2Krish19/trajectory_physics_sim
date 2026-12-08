@@ -204,4 +204,15 @@ public class ballShootingWithDrag {
 
          return best;
      }
+
+     //return the actual simulation that created the solution by recreating it
+     SimulationResult simulateSolution(Vector3 shooterPos, Vector3 hubPos, Vector3 v_robot, ShotSolution sol) {
+         Vector3 vMuzzle = new Vector3(
+                 sol.wheelSpeed * Math.cos(sol.theta) * Math.cos(sol.heading),
+                 sol.wheelSpeed * Math.cos(sol.theta) * Math.sin(sol.heading),
+                 sol.wheelSpeed * Math.sin(sol.theta)
+         );
+         Vector3 initialVelWorld = vMuzzle.add(v_robot);
+         return simulate(shooterPos, initialVelWorld, hubPos, v_robot);
+     }
 }
