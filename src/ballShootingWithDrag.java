@@ -186,10 +186,13 @@ public class ballShootingWithDrag {
                  double wheelSpeedNeeded = vRobot.magnitude();
                  //what speed does the flywheel need to be to shoot the ball at the correct vRobot to reach the correct vel?
                  ShotSolution sol = new ShotSolution(theta, vel.magnitude(), heading, wheelSpeedNeeded, err);
-                 if (best == null || sol.err < best.err) best = sol;
 
-                 if (Math.abs(err) < 0.20) { // tolerance 20 cm feels fair. Idk how big the hub is I forgor
-                     break; // we did it once
+                 //Add a calm luh check to reject any trajectory where the ball is flying upwards bc of lift
+                 boolean descending = res.bestState != null && res.bestState.v.z < 0;
+                 if (descending && (best == null || sol.err < best.err)) {
+                     best = sol;
+                     if (Math.abs(err) < 0.20)   // tolerance 20 cm feels fair
+                            break; // we did it once
                  }
                  // reset bounds of the binary search
                  //if the shot falls short (along-track distance < hub horizontal distance), increase speed

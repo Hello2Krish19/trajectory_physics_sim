@@ -1,7 +1,7 @@
 import javax.swing.JFrame;
 import java.awt.BorderLayout;
 
-//Our jframe
+//our jframe
 public class SimulatorFrame extends JFrame {
     private final TrajectoryPanel trajectoryPanel;
 
@@ -15,5 +15,9 @@ public class SimulatorFrame extends JFrame {
 
         pack();
         setLocationRelativeTo(null);
+    }
+
+    public void setTrajectory(Vector3 shooterPos, Vector3 hubPos, ShotSolution solution, SimulationResult result) {
+        trajectoryPanel.setTrajectory(shooterPos, hubPos, solution, result);
     }
 }
