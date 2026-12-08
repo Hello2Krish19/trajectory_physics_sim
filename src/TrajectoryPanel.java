@@ -1,4 +1,3 @@
-
 //our JPanel
 import javax.swing.JPanel;
 import java.awt.Color;
@@ -7,10 +6,18 @@ import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
+import java.awt.BasicStroke;
 
 public class TrajectoryPanel extends JPanel {
+
+    private SimulationResult result;
+    private ShotSolution solution;
+    private Vector3 shooterPos;
+    private Vector3 hubPos;
+    //We need these to actually draw the thing
+
     public TrajectoryPanel() {
-        setPreferredSize(new Dimension(760, 500));
+        setPreferredSize(new Dimension(1100, 520));
         setBackground(new Color(24, 26, 31));
     }
 
@@ -22,8 +29,49 @@ public class TrajectoryPanel extends JPanel {
         //Bc of legacy code
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        g2.setColor(Color.LIGHT_GRAY);
-        g2.setFont(new Font("SansSerif", Font.PLAIN, 15));
-        g2.drawString("No trajectory plotted yet.", 40, getHeight() / 2);
+        if (result == null || result.path == null || result.path.isEmpty() || shooterPos == null || hubPos == null) {
+            g2.setColor(Color.LIGHT_GRAY);
+            g2.setFont(new Font("SansSerif", Font.PLAIN, 15));
+            g2.drawString("No trajectory plotted yet.", 40, getHeight() / 2);
+            return;
+        }
+
+        int midX = getWidth() / 2;
+        g2.setColor(new Color(55, 60, 70));
+        g2.setStroke(new BasicStroke(1f));
+        g2.drawLine(midX, 55, midX, getHeight() - 25);
+
+        int padLeft = 55, padRight = 25, padTop = 80, padBottom = 45;
+        int sideW = midX - padLeft - padRight;
+        int sideH = getHeight() - padTop - padBottom;
+        if (sideW > 0 && sideH > 0) {
+            drawSideView(g2, padLeft, padTop, sideW, sideH);
+        }
+    }
+
+    private void drawSideView(Graphics2D g2, int plotX, int plotY, int plotW, int plotH) {
+        g2.setColor(new Color(180, 190, 205));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 13));
+        g2.drawString("Side Profile (Range vs. Height Z)", plotX, plotY - 12);
+    }
+
+    //Load up the trajectory
+    public void setTrajectory(Vector3 shooterPos, Vector3 hubPos, ShotSolution solution, SimulationResult result) {
+        this.shooterPos = shooterPos;
+        this.hubPos = hubPos;
+        this.solution = solution;
+        this.result = result;
+        repaint();
+    }
+
+    // Project 3D world point onto horizontal range along the shooter -> hub line
+    private double alongTrackRange(Vector3 p) {
+        double dx = hubPos.x - shooterPos.x;
+        double dy = hubPos.y - shooterPos.y;
+        double dTarget = Math.hypot(dx, dy);
+        if (dTarget < 1e-8) {
+            return Math.hypot(p.x - shooterPos.x, p.y - shooterPos.y);
+        }
+        return ((p.x - shooterPos.x) * dx + (p.y - shooterPos.y) * dy) / dTarget;
     }
 }
