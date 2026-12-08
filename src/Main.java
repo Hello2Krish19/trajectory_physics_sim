@@ -51,12 +51,12 @@ public class Main {
         System.out.printf("  Required wheel speed    = %.2f m/s (after subtracting robot velocity)\n", solution.wheelSpeed);
         System.out.printf("  Closest distance error  = %.3f m\n", solution.err);
 
-//        // --- Optional: simulate trajectory over time and print ---
 //        System.out.println("\nSimulating trajectory...");
 //        Vector3 initialVelWorld = new Vector3(
 //                solution.v * Math.cos(solution.theta) * Math.cos(solution.heading),
 //                solution.v * Math.cos(solution.theta) * Math.sin(solution.heading),
-//                solution.v * Math.sin(solution.theta)
+//                solution
+// .v * Math.sin(solution.theta)
 //        );
 //
 //        SimulationResult sim = solver.simulate(shooterPos, initialVelWorld, hubPos, robotVel);
