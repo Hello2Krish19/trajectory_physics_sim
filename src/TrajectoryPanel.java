@@ -53,6 +53,41 @@ public class TrajectoryPanel extends JPanel {
         g2.setColor(new Color(180, 190, 205));
         g2.setFont(new Font("SansSerif", Font.BOLD, 13));
         g2.drawString("Side Profile (Range vs. Height Z)", plotX, plotY - 12);
+
+        double minR = Math.min(0.0, alongTrackRange(hubPos));
+        double maxR = Math.max(1.0, alongTrackRange(hubPos));
+        double maxZ = Math.max(1.0, Math.max(shooterPos.z, hubPos.z));
+
+        for (Vector3 p : result.path) {
+            double r = alongTrackRange(p);
+            if (r < minR) minR = r;
+            if (r > maxR) maxR = r;
+            if (p.z > maxZ) maxZ = p.z;
+        }
+        minR -= 0.5;
+        maxR += 0.5;
+        maxZ *= 1.15;
+
+        double scale = Math.min(plotW / (maxR - minR), plotH / maxZ);
+        int originX = plotX + (int) Math.round(-minR * scale);
+        int groundY = plotY + plotH;
+
+        // 1-meter grid lines
+        g2.setColor(new Color(42, 46, 54));
+        g2.setStroke(new BasicStroke(1f));
+        for (int r = (int) Math.floor(minR); r <= (int) Math.ceil(maxR); r++) {
+            int gx = originX + (int) Math.round(r * scale);
+            if (gx >= plotX && gx <= plotX + plotW) g2.drawLine(gx, plotY, gx, groundY);
+        }
+        for (int z = 0; z <= (int) Math.ceil(maxZ); z++) {
+            int gy = groundY - (int) Math.round(z * scale);
+            if (gy >= plotY && gy <= groundY) g2.drawLine(plotX, gy, plotX + plotW, gy);
+        }
+
+        // Ground line (z = 0)
+        g2.setColor(new Color(110, 120, 130));
+        g2.setStroke(new BasicStroke(2f));
+        g2.drawLine(plotX, groundY, plotX + plotW, groundY);
     }
 
     //Load up the trajectory
