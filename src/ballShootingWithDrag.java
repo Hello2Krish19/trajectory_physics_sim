@@ -6,6 +6,7 @@ public class ballShootingWithDrag {
      static final double g = 9.81;
 
      static final double EPS = 1e-8;
+    static final double HIT_TOLERANCE = 0.20; // meters. a shot closer than this counts as a hit
 
      final PhysicsParams p;
 
@@ -193,7 +194,7 @@ public class ballShootingWithDrag {
                  boolean descending = res.bestState != null && res.bestState.v.z < 0;
                  if (descending && (best == null || sol.err < best.err)) {
                      best = sol;
-                     if (Math.abs(err) < 0.20)   // tolerance 20 cm feels fair
+                     if (Math.abs(err) < HIT_TOLERANCE)   // tolerance 20 cm feels fair but can be tuned now
                             break; // we did it once
                  }
                  // reset bounds of the binary search
@@ -206,6 +207,8 @@ public class ballShootingWithDrag {
              }
          }
          }
+
+         if (best == null || best.err > HIT_TOLERANCE) return null; //Actually fails/errors now
 
          return best;
      }
