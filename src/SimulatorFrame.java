@@ -115,6 +115,11 @@ public class SimulatorFrame extends JFrame {
             tx = Double.parseDouble(targetXField.getText().trim());
             ty = Double.parseDouble(targetYField.getText().trim());
             tz = Double.parseDouble(targetZField.getText().trim());
+
+            //actual edge case handling? Real? Am I professional now?
+            if (!Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) {
+                throw new NumberFormatException("Non-finite coordinate");
+            }
         } catch (NumberFormatException ex) {
             setStatusMessage("Invalid number");
             trajectoryPanel.setTrajectory(shooterPos, null, null, null);

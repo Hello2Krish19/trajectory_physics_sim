@@ -1,9 +1,9 @@
 
-//our JPanel
 import javax.swing.JPanel;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
@@ -33,9 +33,7 @@ public class TrajectoryPanel extends JPanel {
 
         if (result == null || result.path == null || result.path.isEmpty()
                 || shooterPos == null || hubPos == null) {
-            g2.setColor(Color.LIGHT_GRAY);
-            g2.setFont(new Font("SansSerif", Font.PLAIN, 15));
-            g2.drawString("No trajectory plotted yet.", 40, getHeight() / 2);
+            drawStatusOverlay(g2);
             return;
         }
 
@@ -56,6 +54,44 @@ public class TrajectoryPanel extends JPanel {
         int topH = getHeight() - padTop - padBottom;
         if (topW > 0 && topH > 0) {
             drawTopDownView(g2, topX, padTop, topW, topH);
+        }
+    }
+
+    private void drawStatusOverlay(Graphics2D g2) {
+        String title;
+        String detail = null;
+        Color titleColor;
+
+        if (shooterPos != null && hubPos != null) {
+            title = "Target out of range";
+            titleColor = new Color(255, 110, 90);
+            double dist = hubPos.subtract(shooterPos).magnitude();
+            detail = String.format(
+                    "No valid shot to (%.2f, %.2f, %.2f) — %.2f m away",
+                    hubPos.x, hubPos.y, hubPos.z, dist);
+        } else if (shooterPos != null) {
+            title = "Invalid target coordinates";
+            titleColor = new Color(255, 180, 90);
+        } else {
+            title = "No trajectory plotted yet.";
+            titleColor = Color.LIGHT_GRAY;
+        }
+
+        Font titleFont = new Font("SansSerif", Font.BOLD, 18);
+        g2.setFont(titleFont);
+        g2.setColor(titleColor);
+        FontMetrics fmTitle = g2.getFontMetrics();
+        int titleX = (getWidth() - fmTitle.stringWidth(title)) / 2;
+        int titleY = getHeight() / 2 - (detail != null ? 8 : 0);
+        g2.drawString(title, titleX, titleY);
+
+        if (detail != null) {
+            Font detailFont = new Font("SansSerif", Font.PLAIN, 13);
+            g2.setFont(detailFont);
+            g2.setColor(new Color(180, 190, 205));
+            FontMetrics fmDetail = g2.getFontMetrics();
+            int detailX = (getWidth() - fmDetail.stringWidth(detail)) / 2;
+            g2.drawString(detail, detailX, titleY + 24);
         }
     }
 
