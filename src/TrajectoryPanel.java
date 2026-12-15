@@ -1,3 +1,4 @@
+
 //our JPanel
 import javax.swing.JPanel;
 import java.awt.Color;
@@ -30,7 +31,8 @@ public class TrajectoryPanel extends JPanel {
         //Bc of legacy code
         g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        if (result == null || result.path == null || result.path.isEmpty() || shooterPos == null || hubPos == null) {
+        if (result == null || result.path == null || result.path.isEmpty()
+                || shooterPos == null || hubPos == null) {
             g2.setColor(Color.LIGHT_GRAY);
             g2.setFont(new Font("SansSerif", Font.PLAIN, 15));
             g2.drawString("No trajectory plotted yet.", 40, getHeight() / 2);
@@ -47,6 +49,13 @@ public class TrajectoryPanel extends JPanel {
         int sideH = getHeight() - padTop - padBottom;
         if (sideW > 0 && sideH > 0) {
             drawSideView(g2, padLeft, padTop, sideW, sideH);
+        }
+
+        int topX = midX + padLeft;
+        int topW = getWidth() - midX - padLeft - padRight;
+        int topH = getHeight() - padTop - padBottom;
+        if (topW > 0 && topH > 0) {
+            drawTopDownView(g2, topX, padTop, topW, topH);
         }
     }
 
@@ -65,6 +74,7 @@ public class TrajectoryPanel extends JPanel {
             if (r > maxR) maxR = r;
             if (p.z > maxZ) maxZ = p.z;
         }
+
         minR -= 0.5;
         maxR += 0.5;
         maxZ *= 1.15;
@@ -78,11 +88,15 @@ public class TrajectoryPanel extends JPanel {
         g2.setStroke(new BasicStroke(1f));
         for (int r = (int) Math.floor(minR); r <= (int) Math.ceil(maxR); r++) {
             int gx = originX + (int) Math.round(r * scale);
-            if (gx >= plotX && gx <= plotX + plotW) g2.drawLine(gx, plotY, gx, groundY);
+            if (gx >= plotX && gx <= plotX + plotW) {
+                g2.drawLine(gx, plotY, gx, groundY);
+            }
         }
         for (int z = 0; z <= (int) Math.ceil(maxZ); z++) {
             int gy = groundY - (int) Math.round(z * scale);
-            if (gy >= plotY && gy <= groundY) g2.drawLine(plotX, gy, plotX + plotW, gy);
+            if (gy >= plotY && gy <= groundY) {
+                g2.drawLine(plotX, gy, plotX + plotW, gy);
+            }
         }
 
         // Ground line (z = 0)
@@ -96,8 +110,11 @@ public class TrajectoryPanel extends JPanel {
             Vector3 p = result.path.get(i);
             double px = originX + alongTrackRange(p) * scale;
             double py = groundY - p.z * scale;
-            if (i == 0) curve.moveTo(px, py);
-            else curve.lineTo(px, py);
+            if (i == 0) {
+                curve.moveTo(px, py);
+            } else {
+                curve.lineTo(px, py);
+            }
         }
         g2.setColor(new Color(80, 200, 255));
         g2.setStroke(new BasicStroke(2.5f));
@@ -118,9 +135,123 @@ public class TrajectoryPanel extends JPanel {
         g2.drawString("Hub", hx - 10, hy - 10);
 
         if (result.bestState != null) {
-            int bx = originX + (int) Math.round(alongTrackRange(result.bestState.p) * scale);
+            int bx = originX + (int) Math.round(
+                    alongTrackRange(result.bestState.p) * scale);
             int by = groundY - (int) Math.round(result.bestState.p.z * scale);
             g2.setColor(new Color(255, 215, 0));
+            g2.drawOval(bx - 5, by - 5, 10, 10);
+        }
+    }
+
+    private void drawTopDownView(Graphics2D g2, int plotX, int plotY, int plotW, int plotH) {
+        g2.setColor(new Color(180, 190, 205));
+        g2.setFont(new Font("SansSerif", Font.BOLD, 13));
+        g2.drawString("Top-Down View (World X vs. Y)", plotX, plotY - 12);
+
+        double minX = Math.min(shooterPos.x, hubPos.x);
+        double maxX = Math.max(shooterPos.x, hubPos.x);
+        double minY = Math.min(shooterPos.y, hubPos.y);
+        double maxY = Math.max(shooterPos.y, hubPos.y);
+
+        for (Vector3 p : result.path) {
+            if (p.x < minX) minX = p.x;
+            if (p.x > maxX) maxX = p.x;
+            if (p.y < minY) minY = p.y;
+            if (p.y > maxY) maxY = p.y;
+        }
+
+        minX -= 0.5;
+        maxX += 0.5;
+        minY -= 0.5;
+        maxY += 0.5;
+
+        // Keep at least a 2 m span so straight shots along an axis still show surrounding grid context
+        double minSpan = 2.0;
+        if (maxX - minX < minSpan) {
+            double mid = 0.5 * (minX + maxX);
+            minX = mid - 0.5 * minSpan;
+            maxX = mid + 0.5 * minSpan;
+        }
+        if (maxY - minY < minSpan) {
+            double mid = 0.5 * (minY + maxY);
+            minY = mid - 0.5 * minSpan;
+            maxY = mid + 0.5 * minSpan;
+        }
+
+        double spanX = maxX - minX;
+        double spanY = maxY - minY;
+        double scale = Math.min(plotW / spanX, plotH / spanY);
+
+        double offsetX = plotX + (plotW - spanX * scale) * 0.5;
+        double offsetY = plotY + (plotH - spanY * scale) * 0.5;
+
+        // 1-meter grid lines
+        g2.setStroke(new BasicStroke(1f));
+        for (int gx = (int) Math.ceil(minX); gx <= (int) Math.floor(maxX); gx++) {
+            int px = (int) Math.round(offsetX + (gx - minX) * scale);
+            g2.setColor(gx == 0 ? new Color(75, 82, 95) : new Color(42, 46, 54));
+            g2.drawLine(px, plotY, px, plotY + plotH);
+        }
+        for (int gy = (int) Math.ceil(minY); gy <= (int) Math.floor(maxY); gy++) {
+            int py = (int) Math.round(offsetY + (maxY - gy) * scale);
+            g2.setColor(gy == 0 ? new Color(75, 82, 95) : new Color(42, 46, 54));
+            g2.drawLine(plotX, py, plotX + plotW, py);
+        }
+
+        int sx = (int) Math.round(offsetX + (shooterPos.x - minX) * scale);
+        int sy = (int) Math.round(offsetY + (maxY - shooterPos.y) * scale);
+        int hx = (int) Math.round(offsetX + (hubPos.x - minX) * scale);
+        int hy = (int) Math.round(offsetY + (maxY - hubPos.y) * scale);
+
+        // Direct line of sight from Shooter to Hub (reference for lateral curve)
+        g2.setColor(new Color(110, 120, 130, 140));
+        g2.setStroke(new BasicStroke(1f, BasicStroke.CAP_BUTT,
+                BasicStroke.JOIN_MITER, 10f, new float[]{5f, 5f}, 0f));
+        g2.drawLine(sx, sy, hx, hy);
+
+        // Initial launch heading indicator
+        if (solution != null) {
+            int aimLenPx = 28;
+            int ax = sx + (int) Math.round(Math.cos(solution.heading) * aimLenPx);
+            int ay = sy - (int) Math.round(Math.sin(solution.heading) * aimLenPx);
+            g2.setColor(new Color(255, 215, 0, 180));
+            g2.setStroke(new BasicStroke(1.5f));
+            g2.drawLine(sx, sy, ax, ay);
+        }
+
+        // Flight path curve (XY projection)
+        Path2D curve = new Path2D.Double();
+        for (int i = 0; i < result.path.size(); i++) {
+            Vector3 p = result.path.get(i);
+            double px = offsetX + (p.x - minX) * scale;
+            double py = offsetY + (maxY - p.y) * scale;
+            if (i == 0) {
+                curve.moveTo(px, py);
+            } else {
+                curve.lineTo(px, py);
+            }
+        }
+        g2.setColor(new Color(80, 200, 255));
+        g2.setStroke(new BasicStroke(2.5f));
+        g2.draw(curve);
+
+        // Shooter, Hub, and Closest Approach markers
+        g2.setFont(new Font("SansSerif", Font.PLAIN, 12));
+        g2.setColor(new Color(90, 220, 130));
+        g2.fillOval(sx - 5, sy - 5, 10, 10);
+        g2.drawString("Shooter", sx - 18, sy + 18);
+
+        g2.setColor(new Color(255, 110, 90));
+        g2.fillOval(hx - 6, hy - 6, 12, 12);
+        g2.drawString("Hub", hx - 10, hy - 10);
+
+        if (result.bestState != null) {
+            int bx = (int) Math.round(
+                    offsetX + (result.bestState.p.x - minX) * scale);
+            int by = (int) Math.round(
+                    offsetY + (maxY - result.bestState.p.y) * scale);
+            g2.setColor(new Color(255, 215, 0));
+            g2.setStroke(new BasicStroke(1.5f));
             g2.drawOval(bx - 5, by - 5, 10, 10);
         }
     }
