@@ -141,79 +141,86 @@ public class ballShootingWithDrag {
      }
 
 
-     ShotSolution solveShot(Vector3 shooterPos, Vector3 hubPos, Vector3 v_robot, int angleSamples) {
-         double baseHeading = Math.atan2(hubPos.y - shooterPos.y, hubPos.x - shooterPos.x);
 
-         // with spin the ball curves, so try a few heading offsets around atan2; no spin => just the original heading
-         int headingSamples = 1;
-         double headingSpan = Math.toRadians(20.0);
-         if (p.omega.magnitude() > 1e-8) headingSamples = 11;
+    ShotSolution solveShot(Vector3 shooterPos, Vector3 hubPos, Vector3 v_robot, int angleSamples) {
+        double baseHeading = Math.atan2(hubPos.y - shooterPos.y, hubPos.x - shooterPos.x);
+        double dTarget = Math.hypot(hubPos.x - shooterPos.x, hubPos.y - shooterPos.y);
 
-         ShotSolution best = null;
-         for (int h = 0; h < headingSamples; ++h) {
-             double heading = baseHeading;
-             if (headingSamples > 1) {
-                 heading = baseHeading - headingSpan + 2.0 * headingSpan * h / (headingSamples - 1);
-             }
+        // with spin the ball curves, so try a few heading offsets around atan2; no spin => just the original heading
+        int headingSamples = 1;
+        double headingSpan = Math.toRadians(20.0);
+        if (p.omega.magnitude() > 1e-8) headingSamples = 11;
 
-         for (int i = 0; i < angleSamples; ++i) {
-             double frac = (i + 0.5) / angleSamples;
-             // sample angle range 5 to 75 degrees (in radians)
-             double thetaMin = Math.toRadians(5.0), thetaMax = Math.toRadians(75.0);
-             double theta = thetaMin + (thetaMax - thetaMin) * frac;
+        ShotSolution best = null;
 
-             // now do binary search for speed (vLow..vHigh). Start with vLow small, vHigh big.
-             double vLow = 1.0, vHigh = 50.0; // adjust ranges to your shooter. I have it from 1 m/s to 50 m/s
-             for (int iter = 0; iter < 40; ++iter) {
-                 double vMid = 0.5 * (vLow + vHigh);
-                 // construct initial world-frame velocity for given heading+theta
-                 Vector3 vRobot = new Vector3(vMid * Math.cos(theta) * Math.cos(heading),
-                                                 vMid * Math.cos(theta) * Math.sin(heading),
-                                                 vMid * Math.sin(theta));
-                 Vector3 vel = vRobot.add(v_robot); //my naming conventions are perfect. this is the velocity of the ball relative to the world
-                 //System.out.println("vel magnitude: " + vel.magnitude() +" v_robot magnitude: " + v_robot.magnitude() + " vRobot.magintude: " + vRobot.magnitude());
-                 //^ add: world vel = muzzle (vRobot) + robot vel. drag uses world vel (zero wind)
-                 SimulationResult res = simulate(shooterPos, vel, hubPos, v_robot);
+        for (int h = 0; h < headingSamples; ++h) {
+            double heading = baseHeading;
+            if (headingSamples > 1) {
+                heading = baseHeading - headingSpan + 2.0 * headingSpan * h / (headingSamples - 1);
+            }
 
-                // System.out.printf("theta=%.2f deg, v=%.2f m/s, closestDist=%.3f m\n", Math.toDegrees(theta), vMid, res.closestDistance);
+            for (int i = 0; i < angleSamples; ++i) {
+                double frac = (i + 0.5) / angleSamples;
+                double thetaMin = Math.toRadians(5.0), thetaMax = Math.toRadians(75.0);
+                double theta = thetaMin + (thetaMax - thetaMin) * frac;
 
-                 double err = res.closestDistance;
-                 double dTarget = Math.hypot(hubPos.x - shooterPos.x, hubPos.y - shooterPos.y);
-                 // along-track XY progress toward the hub (not 3D hypot of closest point — that breaks on lobs)
-                 double dAtClosest = 0;
-                 if (dTarget > EPS && res.bestState != null) {
-                     dAtClosest = ((res.bestState.p.x - shooterPos.x) * (hubPos.x - shooterPos.x)
-                                 + (res.bestState.p.y - shooterPos.y) * (hubPos.y - shooterPos.y)) / dTarget;
-                 }
+                ShotSolution candidate = solveCell(
+                        shooterPos, hubPos, v_robot, dTarget, heading, theta
+                );
 
-                 double wheelSpeedNeeded = vRobot.magnitude();
-                 //what speed does the flywheel need to be to shoot the ball at the correct vRobot to reach the correct vel?
-                 ShotSolution sol = new ShotSolution(theta, vel.magnitude(), heading, wheelSpeedNeeded, err);
+                if (candidate != null && (best == null || candidate.err < best.err)) {
+                    best = candidate;
+                }
+            }
+        }
 
-                 //Add a calm luh check to reject any trajectory where the ball is flying upwards bc of lift
-                 boolean descending = res.bestState != null && res.bestState.v.z < 0;
-                 if (descending && (best == null || sol.err < best.err)) {
-                     best = sol;
-                     if (Math.abs(err) < HIT_TOLERANCE)   // tolerance 20 cm feels fair but can be tuned now
-                            break; // we did it once
-                 }
-                 // reset bounds of the binary search
-                 //if the shot falls short (along-track distance < hub horizontal distance), increase speed
-                 if (dAtClosest < dTarget) {
-                     vLow = vMid;
-                 } else {
-                     vHigh = vMid;
-                 }
-             }
-         }
-         }
+        if (best == null || best.err > HIT_TOLERANCE) return null;
 
-         if (best == null || best.err > HIT_TOLERANCE) return null; //Actually fails/errors now
+        return best;
+    }
 
-         return best;
-     }
+    private ShotSolution solveCell(Vector3 shooterPos, Vector3 hubPos, Vector3 v_robot,
+                                   double dTarget, double heading, double theta) {
+        ShotSolution bestCell = null;
+        double vLow = 1.0, vHigh = 50.0;
 
-     //return the actual simulation that created the solution by recreating it
+        for (int iter = 0; iter < 40; ++iter) {
+            double vMid = 0.5 * (vLow + vHigh);
+            Vector3 vRobot = new Vector3(
+                    vMid * Math.cos(theta) * Math.cos(heading),
+                    vMid * Math.cos(theta) * Math.sin(heading),
+                    vMid * Math.sin(theta)
+            );
+            Vector3 vel = vRobot.add(v_robot);
+            SimulationResult res = simulate(shooterPos, vel, hubPos, v_robot);
+
+            double err = res.closestDistance;
+            double dAtClosest = 0;
+            if (dTarget > EPS && res.bestState != null) {
+                dAtClosest = ((res.bestState.p.x - shooterPos.x) * (hubPos.x - shooterPos.x)
+                        + (res.bestState.p.y - shooterPos.y) * (hubPos.y - shooterPos.y)) / dTarget;
+            }
+
+            double wheelSpeedNeeded = vRobot.magnitude();
+            ShotSolution sol = new ShotSolution(theta, vel.magnitude(), heading, wheelSpeedNeeded, err);
+
+            boolean descending = res.bestState != null && res.bestState.v.z < 0;
+            if (descending && (bestCell == null || sol.err < bestCell.err)) {
+                bestCell = sol;
+                if (Math.abs(err) < HIT_TOLERANCE) break;
+            }
+
+            if (dAtClosest < dTarget) {
+                vLow = vMid;
+            } else {
+                vHigh = vMid;
+            }
+        }
+
+        return bestCell;
+    }
+
+    //return the actual simulation that created the solution by recreating it
      SimulationResult simulateSolution(Vector3 shooterPos, Vector3 hubPos, Vector3 v_robot, ShotSolution sol) {
          Vector3 vMuzzle = new Vector3(
                  sol.wheelSpeed * Math.cos(sol.theta) * Math.cos(sol.heading),
