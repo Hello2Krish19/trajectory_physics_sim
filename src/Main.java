@@ -10,7 +10,7 @@ public class Main {
         javax.swing.SwingUtilities.invokeLater(() -> {
             SimulatorFrame frame = new SimulatorFrame();
 
-            Vector3 shooterPos = new Vector3(0, 0, 1.0);
+            Vector3 shooterPos = new Vector3(4.0, 4.0, 1.0);
             Vector3 hubPos = new Vector3(5.0, 0.0, 2.5);
             Vector3 robotVel = new Vector3(0, 0, 0);
 
