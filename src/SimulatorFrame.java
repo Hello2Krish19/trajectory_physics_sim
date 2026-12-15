@@ -12,6 +12,11 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 
+//Thread imports
+import java.util.concurrent.ExecutionException;
+import javax.swing.SwingWorker;
+
+
 //our jframe
 public class SimulatorFrame extends JFrame {
     private final TrajectoryPanel trajectoryPanel;
@@ -29,6 +34,10 @@ public class SimulatorFrame extends JFrame {
     private final JLabel speedLabel;
     private final JLabel headingLabel;
     private final JLabel errorLabel;
+
+    private SwingWorker<SolveOutcome, Void> activeWorker;
+    private long solveGeneration = 0; //keep track of the newest generation
+
 
     public SimulatorFrame() {
         super("Trajectory Physics Simulator");
@@ -126,27 +135,57 @@ public class SimulatorFrame extends JFrame {
             return;
         }
 
-        Vector3 hubPos = new Vector3(tx, ty, tz);
-        ShotSolution sol = solver.solveShot(shooterPos, hubPos, robotVel, 20);
-
-        if (sol == null) {
-            setStatusMessage("Out of range");
-            trajectoryPanel.setTrajectory(shooterPos, hubPos, null, null);
-            return;
+        //Kill the old calculation
+        if (activeWorker != null && !activeWorker.isDone()) {
+            activeWorker.cancel(true);
         }
 
-        SimulationResult res = solver.simulateSolution(
-                shooterPos, hubPos, robotVel, sol);
+        final long myGen = ++solveGeneration;
+        final Vector3 hubPos = new Vector3(tx, ty, tz);
 
-        thetaLabel.setText(String.format(
-                "Elevation: %.2f deg", Math.toDegrees(sol.theta)));
-        speedLabel.setText(String.format(
-                "Speed: %.2f m/s", sol.wheelSpeed));
-        headingLabel.setText(String.format(
-                "Heading: %.2f deg", Math.toDegrees(sol.heading)));
-        errorLabel.setText(String.format("Error: %.3f m", sol.err));
+        solveButton.setText("Solving...");
+        thetaLabel.setText("Elevation: --");
+        speedLabel.setText("Speed: --");
+        headingLabel.setText("Heading: --");
+        errorLabel.setText("Status: Solving...");
 
-        trajectoryPanel.setTrajectory(shooterPos, hubPos, sol, res);
+        activeWorker = new SwingWorker<SolveOutcome, Void>() {
+            @Override
+            protected SolveOutcome doInBackground() {
+                ShotSolution sol = solver.solveShotParallel(shooterPos, hubPos, robotVel, 20);
+                SimulationResult res = (sol != null && !isCancelled())
+                        ? solver.simulateSolution(shooterPos, hubPos, robotVel, sol)
+                        : null;
+                return new SolveOutcome(hubPos, sol, res);
+            }
+
+            @Override
+            protected void done() {
+                if (isCancelled() || myGen != solveGeneration) {
+                    return;
+                }
+                solveButton.setText("Solve");
+                try {
+                    SolveOutcome outcome = get();
+                    if (outcome.solution == null) {
+                        setStatusMessage("Out of range");
+                        trajectoryPanel.setTrajectory(shooterPos, outcome.hubPos, null, null);
+                        return;
+                    }
+                    thetaLabel.setText(String.format("Elevation: %.2f deg", Math.toDegrees(outcome.solution.theta)));
+                    speedLabel.setText(String.format("Speed: %.2f m/s", outcome.solution.wheelSpeed));
+                    headingLabel.setText(String.format("Heading: %.2f deg", Math.toDegrees(outcome.solution.heading)));
+                    errorLabel.setText(String.format("Error: %.3f m", outcome.solution.err));
+                    trajectoryPanel.setTrajectory(shooterPos, outcome.hubPos, outcome.solution, outcome.result);
+                } catch (InterruptedException | ExecutionException ex) {
+                    setStatusMessage("Solve failed");
+                    trajectoryPanel.setTrajectory(shooterPos, hubPos, null, null);
+                }
+            }
+        };
+        activeWorker.execute();
+
+        //^ replaces trajectoryPanel.setTrajectory(shooterPos, hubPos, sol, res);
     }
 
     private void setStatusMessage(String status) {
@@ -162,5 +201,18 @@ public class SimulatorFrame extends JFrame {
             ShotSolution solution,
             SimulationResult result) {
         trajectoryPanel.setTrajectory(shooterPos, hubPos, solution, result);
+    }
+
+    //helper class to store everything we need
+    private static class SolveOutcome {
+        final Vector3 hubPos;
+        final ShotSolution solution;
+        final SimulationResult result;
+
+        SolveOutcome(Vector3 hubPos, ShotSolution solution, SimulationResult result) {
+            this.hubPos = hubPos;
+            this.solution = solution;
+            this.result = result;
+        }
     }
 }
