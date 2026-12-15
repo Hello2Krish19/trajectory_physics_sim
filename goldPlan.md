@@ -7,6 +7,7 @@ Why the solver slows down right now:
 2. Wasted path recording: simulate builds and discards thousands of trajectory point lists for failed guesses, even though only the single winning shot is drawn.
 
 3. Heavy object allocation: every 0.005s physics step creates dozens of temporary Vector3 objects, causing frequent garbage collection pauses across millions of steps.
+   4. Honestly, it's a lot of work. I'll probably fade this.
 
 4. UI thread blocking: the GUI runs the search on the Swing event thread, freezing the window during long or out-of-range solves, which is why I see that freezing glitch.
 
@@ -45,12 +46,5 @@ Step 4 - Background GUI Solving and Cancellation
 
 - Check thread interruption inside the speed search loop so changing inputs mid-run cancels stale work immediately.
 
-
-
-Step 5 - Zero-Allocation RK4 Loop
-
-- Skip recording trajectory path lists during search guesses and only record the final winning shot.
-
-- Replace temporary Vector3 allocations inside rk4Step with plain double variables so all CPU cores scale without garbage collection bottlenecks.
 
 

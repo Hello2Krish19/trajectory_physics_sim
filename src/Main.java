@@ -58,7 +58,7 @@ public class Main {
         }
 
         int angleSamples = 20;
-        ShotSolution solution = solver.solveShot(shooterPos, hubPos, robotVel, angleSamples);
+        ShotSolution solution = solver.solveShotParallel(shooterPos, hubPos, robotVel, angleSamples);
 
         if (solution == null) {
             System.out.println("No valid shot found! Target may be out of range.");

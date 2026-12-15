@@ -234,6 +234,10 @@ public class ballShootingWithDrag {
         double vLow = 1.0, vHigh = 50.0;
 
         for (int iter = 0; iter < 40; ++iter) {
+            if (Thread.currentThread().isInterrupted()) {
+                return null;
+                //make sure the thread kills itself when we tell it to
+            }
             double vMid = 0.5 * (vLow + vHigh);
             Vector3 vRobot = new Vector3(
                     vMid * Math.cos(theta) * Math.cos(heading),
