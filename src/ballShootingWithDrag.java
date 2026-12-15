@@ -4,28 +4,30 @@ import java.util.List;
 public class ballShootingWithDrag {
 
      static final double g = 9.81;
-     static final double rho = 1.225; // air density kg/m^3
-     static final double R = 0.0762; // ball radius (m)
-     static final double A = Math.PI * R * R;
-     static final double Cd = 0.47;   // sphere drag coeff
-     static final double Cl = 0.2;   // Magnus/lift coeff. Should be a Final but I had to change it for testing
-     static final double mass = 0.145; // mass (kg) (baseball ~0.145 kg)
+
      static final double EPS = 1e-8;
 
-     // spin vector (rad/s) in world frame
-     // omega.y flipped so backspin on a +X shot gives +Z lift (was downward before)
-     Vector3 omega = new Vector3(0, -10.0, 0);
+     final PhysicsParams p;
+
+     //New constructors that use the new params
+     ballShootingWithDrag() {
+         this(PhysicsParams.defaults());
+     }
+
+     ballShootingWithDrag(PhysicsParams p) {
+         this.p = p;
+     }
 
 
-     static Vector3 dragForce(Vector3 v_rel) {
+     Vector3 dragForce(Vector3 v_rel) {
          double speed = v_rel.magnitude();
          if (speed < 1e-9) return new Vector3(0,0,0);
          // Fd = -0.5 * rho * Cd * A * |v_rel| * v_rel
-         double k = 0.5 * rho * Cd * A * speed;
+         double k = 0.5 * p.rho * p.Cd * p.area() * speed;
          return v_rel.scale(-k);
      }
 
-     static Vector3 liftForce(Vector3 v_rel, Vector3 omega) {
+      Vector3 liftForce(Vector3 v_rel, Vector3 omega) {
          double speed = v_rel.magnitude();
          if (speed < 1e-9) return new Vector3(0,0,0);
          Vector3 cross = omega.cross(v_rel);
@@ -34,7 +36,7 @@ public class ballShootingWithDrag {
          // direction = (omega x v_rel) normalized
          Vector3 dir = cross.scale(1.0 / crossMag);
          // magnitude = 0.5 * rho * Cl * A * speed^2
-         double mag = 0.5 * rho * Cl * A * speed * speed;
+         double mag = 0.5 * p.rho * p.Cl * p.area() * speed * speed;
          return dir.scale(mag);
      }
 
@@ -46,9 +48,9 @@ public class ballShootingWithDrag {
          Vector3 v_rel = v_world;
          Vector3 Fd = dragForce(v_rel);
          Vector3 Fl = liftForce(v_rel, omega);
-         Vector3 Fg = new Vector3(0, 0, -mass * g);
+         Vector3 Fg = new Vector3(0, 0, -p.mass * g);
          Vector3 total = Fd.add(Fl).add(Fg);
-         return total.scale(1.0 / mass);
+         return total.scale(1.0 / p.mass);
      }
 
      void rk4Step(State s, double dt, Vector3 v_robot) {
@@ -57,25 +59,25 @@ public class ballShootingWithDrag {
          Vector3 v0 = s.v;
 
          // k1
-         Vector3 a1 = acceleration(v0, v_robot, omega);
+         Vector3 a1 = acceleration(v0, v_robot, p.omega);
          Vector3 k1v = a1.scale(dt);
          Vector3 k1p = v0.scale(dt);
 
          // k2
          Vector3 v2 = v0.add(k1v.scale(0.5));
-         Vector3 a2 = acceleration(v2, v_robot, omega);
+         Vector3 a2 = acceleration(v2, v_robot, p.omega);
          Vector3 k2v = a2.scale(dt);
          Vector3 k2p = v2.scale(dt);
 
          // k3
          Vector3 v3 = v0.add(k2v.scale(0.5));
-         Vector3 a3 = acceleration(v3, v_robot, omega);
+         Vector3 a3 = acceleration(v3, v_robot, p.omega);
          Vector3 k3v = a3.scale(dt);
          Vector3 k3p = v3.scale(dt);
 
          // k4
          Vector3 v4 = v0.add(k3v);
-         Vector3 a4 = acceleration(v4, v_robot, omega);
+         Vector3 a4 = acceleration(v4, v_robot, p.omega);
          Vector3 k4v = a4.scale(dt);
          Vector3 k4p = v4.scale(dt);
 
@@ -144,7 +146,7 @@ public class ballShootingWithDrag {
          // with spin the ball curves, so try a few heading offsets around atan2; no spin => just the original heading
          int headingSamples = 1;
          double headingSpan = Math.toRadians(20.0);
-         if (omega.magnitude() > 1e-8) headingSamples = 11;
+         if (p.omega.magnitude() > 1e-8) headingSamples = 11;
 
          ShotSolution best = null;
          for (int h = 0; h < headingSamples; ++h) {
