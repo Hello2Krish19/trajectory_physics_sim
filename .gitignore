@@ -3,7 +3,7 @@
 out/
 target/
 build/
-.class
+*.class
 .classpath
 .project
 .settings/
